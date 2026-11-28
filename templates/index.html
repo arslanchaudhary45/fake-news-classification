@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="stats">
+  <div class="stat"><div class="label">Built-in examples</div><div class="value">{{ stats.builtin }}</div></div>
+  <div class="stat"><div class="label">Your examples</div><div class="value">{{ stats.user_examples }}</div></div>
+  <div class="stat"><div class="label">Vocabulary</div><div class="value">{{ stats.vocab }}</div></div>
+  <div class="stat"><div class="label">Training accuracy</div><div class="value">{{ evaluation.accuracy * 100 }}%</div></div>
+</div>
+
+<div class="card">
+  <h2>Classify news text</h2>
+  <p class="help">A Naive Bayes model trained on {{ stats.builtin }} built-in headlines (real vs fake-style) plus your own examples. Try a real headline — and then try a sensational one.</p>
+  <form method="post" action="{{ url_for('classify') }}">
+    <div class="form-row">
+      <div class="field">
+        <label for="text">Headline or article snippet</label>
+        <textarea id="text" name="text" rows="3" placeholder="e.g. City council approves budget for new public library">{{ text }}</textarea>
+      </div>
+    </div>
+    <button class="btn" type="submit">Classify</button>
+  </form>
+  {% if result %}
+  <h3>Classification: <span class="badge {{ 'green' if result.label == 'real' else 'red' }}">{{ result.label }}</span> (confidence {{ result.confidence }})</h3>
+  <p>Probabilities — real: {{ result.probabilities.real }}, fake: {{ result.probabilities.fake }}</p>
+  {% if result.top_words %}
+  <p><strong>Words that pushed the decision:</strong></p>
+  <p>{% for w in result.top_words %}<span class="badge {{ 'red' if w.weight > 0 else 'green' }}">{{ w.word }} ({{ w.weight }})</span> {% endfor %}</p>
+  <p class="help">Positive weights lean fake, negative weights lean real.</p>
+  {% endif %}
+  <p class="help">This is a small teaching model trained on {{ stats.builtin + stats.user_examples }} short examples — treat its verdict as an experiment, not proof. Always check the source.</p>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Train the model</h2>
+  <p class="help">Add your own labelled headline — it joins the training set immediately and changes future classifications.</p>
+  <form method="post" action="{{ url_for('train') }}">
+    <div class="form-row">
+      <div class="field">
+        <label for="train-text">Headline or snippet</label>
+        <input type="text" id="train-text" name="text" placeholder="e.g. New hospital wing opens in Islamabad" required>
+      </div>
+      <div class="field">
+        <label for="label">Label</label>
+        <select id="label" name="label">
+          {% for l in labels %}<option value="{{ l }}">{{ l }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <button class="btn secondary" type="submit">Add training example</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Model evaluation</h2>
+  <p>The model gets {{ evaluation.correct }} of {{ evaluation.total }} training examples right ({{ evaluation.accuracy * 100 }}% — an in-sample score, so it is optimistic).</p>
+  <p>{% for label, counts in evaluation.per_label.items() %}<span class="badge {{ 'green' if label == 'real' else 'red' }}">{{ label }}: {{ counts.correct }}/{{ counts.total }}</span> {% endfor %}</p>
+  {% if evaluation.mistakes %}
+  <h3>Mistakes</h3>
+  <ul>
+    {% for m in evaluation.mistakes %}<li>{{ m.text }} — expected <strong>{{ m.expected }}</strong>, got <strong>{{ m.predicted }}</strong></li>{% endfor %}
+  </ul>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>Your training examples</h2>
+  {% if examples %}
+  <table>
+    <thead><tr><th>Text</th><th>Label</th><th>Created</th><th>Actions</th></tr></thead>
+    <tbody>
+      {% for ex in examples %}
+      <tr>
+        <td>{{ ex.text }}</td>
+        <td><span class="badge {{ 'green' if ex.label == 'real' else 'red' }}">{{ ex.label }}</span></td>
+        <td>{{ ex.created }}</td>
+        <td>
+          <form class="inline" method="post" action="{{ url_for('delete', example_id=ex.id) }}">
+            <button class="btn small danger" type="submit" data-confirm="Delete this example?">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No examples added yet. Label a headline above to teach the model.</p>
+  {% endif %}
+</div>
+{% endblock %}
